@@ -12,7 +12,9 @@ const M = {
   nothing_to_export: 'Aucun document lu sur cette période.',
   ai_busy: "L'IA est très demandée en ce moment : relancez dans une minute.",
   ai_failed: "L'IA ne répond pas : relancez plus tard.",
-  no_ai: "La lecture par IA n'est pas configurée sur la plateforme.",
+  no_ai: "L'IA n'est pas activée sur la plateforme.",
+  missing_question: 'Écrivez votre question.',
+  ai_draft_unusable: "Le brouillon de l'IA a perdu des variables comme {prenom} : relancez, ou rédigez-le vous-même.",
   // fournisseurs et bons de commande
   unknown_supplier: 'Fournisseur inconnu.',
   duplicate_supplier: 'Un fournisseur porte déjà ce nom.',
@@ -186,6 +188,8 @@ const M = {
   message_too_short: 'Message trop court.',
   message_too_long: 'Message trop long (1 000 caractères au plus).',
   // version Cloudflare, cycle C2 (commandes, tarifs, suivi)
+  missing_address: 'Indiquez l’adresse ou un repère du client pour deviner la zone.',
+  zone_not_found: 'Zone non trouvée d’après l’adresse : choisissez-la dans la liste.',
   unknown_zone: 'Zone inconnue : choisissez une zone de livraison (Administration → Tarifs et zones).',
   unknown_company: 'Entreprise inconnue.',
   invalid_service: 'Service inconnu (standard, express ou programmé).',

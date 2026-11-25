@@ -12,9 +12,28 @@ export default function Analytics() {
   const [tab, setTab] = useState('kpis');
   return <>
     <PageHead title="Pilotage" back="/" sub="Mesurer ce qui coûte et ce qui fâche, anticiper la charge, repérer les dérives." />
-    <Tabs value={tab} onChange={setTab} tabs={[['kpis', 'Indicateurs'], ['forecast', 'Prévision'], ['anomalies', 'Anomalies'], ['drivers', 'Chauffeurs'], ['picking', 'Préparation'], ['costs', 'Coûts'], ['returns', 'Retours'], ['vendors', 'Vendeurs']]} />
-    {tab === 'kpis' && <Kpis />}{tab === 'forecast' && <Forecast />}{tab === 'anomalies' && <Anomalies />}{tab === 'drivers' && <Leaderboard />}{tab === 'picking' && <PickProductivity />}{tab === 'returns' && <ReturnStats />}{tab === 'vendors' && <VendorCommitments />}{tab === 'costs' && <Costs />}
+    <Tabs value={tab} onChange={setTab} tabs={[['kpis', 'Indicateurs'], ['ask', 'Assistant IA'], ['forecast', 'Prévision'], ['anomalies', 'Anomalies'], ['drivers', 'Chauffeurs'], ['picking', 'Préparation'], ['costs', 'Coûts'], ['returns', 'Retours'], ['vendors', 'Vendeurs']]} />
+    {tab === 'kpis' && <Kpis />}{tab === 'ask' && <AskAi />}{tab === 'forecast' && <Forecast />}{tab === 'anomalies' && <Anomalies />}{tab === 'drivers' && <Leaderboard />}{tab === 'picking' && <PickProductivity />}{tab === 'returns' && <ReturnStats />}{tab === 'vendors' && <VendorCommitments />}{tab === 'costs' && <Costs />}
   </>;
+}
+
+// Assistant de pilotage (cycle E1) : l'IA lit les indicateurs, la tour de contrôle et les anomalies calculés par le serveur.
+const ASK_IDEAS = ['Comment s’est passée la semaine ?', 'Pourquoi des échecs de livraison ? Que faire ?', 'Quel livreur a besoin d’aide ?', 'Quelles zones posent problème ?'];
+function AskAi() {
+  const [q, setQ] = useState(''); const [chat, setChat] = useState([]); const [run, busy] = useAction();
+  const ask = (text) => run(async () => {
+    const question = (text ?? q).trim(); if (!question) return null;
+    const r = await rpc('lg_ai_ask', { p_question: question, p_history: chat.flatMap((m) => [{ role: 'user', content: m.q }, { role: 'assistant', content: m.a }]) });
+    setChat((c) => [...c, { q: question, a: r.answer }]); setQ(''); return r;
+  });
+  return <div className="stack">
+    <Card><p className="small" style={{ margin: 0 }}>Posez une question sur l'activité : l'assistant lit les indicateurs des 7 derniers jours, la tour de contrôle du jour et les anomalies du mois, puis propose des actions. Il ne modifie rien. Vérifiez les chiffres importants dans les onglets.</p></Card>
+    {chat.map((m, i) => <Card key={i}><div className="small muted" style={{ marginBottom: 6 }}>{m.q}</div><div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{m.a}</div></Card>)}
+    {!chat.length && <div className="row">{ASK_IDEAS.map((x) => <Btn key={x} size="sm" kind="ghost" disabled={busy} onClick={() => ask(x)}>{x}</Btn>)}</div>}
+    <div className="row"><input className="input" style={{ flex: 1 }} value={q} maxLength={600} placeholder="Votre question…" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ask(); }} />
+      <Btn kind="primary" disabled={busy || !q.trim()} onClick={() => ask()}>{busy ? 'Réflexion…' : 'Demander'}</Btn>
+      {chat.length > 0 && <Btn kind="ghost" disabled={busy} onClick={() => setChat([])}>Nouvelle conversation</Btn>}</div>
+  </div>;
 }
 
 function Kpis() {

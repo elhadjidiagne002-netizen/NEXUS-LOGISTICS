@@ -40,25 +40,44 @@ export async function documentToText(env, { filename, contentType, bytes }) {
   return String(r.data).trim();
 }
 
-/** Appel au modèle de langue avec réponse JSON. Groq d'abord (si la clé existe), sinon Workers AI. */
-export async function llmJson(env, system, user, { fetchImpl = fetch } = {}) {
-  let raw;
+/** L'IA est-elle disponible (Groq ou Workers AI) ? */
+export const hasAi = (env) => Boolean(env.GROQ_API_KEY || env.AI?.run);
+
+/**
+ * Appel au modèle de langue. Groq d'abord (si la clé existe) ; s'il est saturé ou en panne, Workers AI prend le relais.
+ * `json` : réponse JSON imposée, température 0. Renvoie le texte brut de la réponse.
+ */
+export async function llmCall(env, messages, { json = false, maxTokens = 4096, fetchImpl = fetch } = {}) {
+  let groqError = null;
   if (env.GROQ_API_KEY) {
-    const r = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST', headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.GROQ_MODEL || GROQ_MODEL, temperature: 0, response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-      signal: AbortSignal.timeout(60000),
-    });
-    if (!r.ok) throw Object.assign(new Error(`groq_${r.status}`), { code: r.status === 429 ? 'ai_busy' : 'ai_failed' });
-    raw = (await r.json())?.choices?.[0]?.message?.content;
-  } else if (env.AI?.run) {
-    const r = await env.AI.run(CF_MODEL, { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: 4096,
-      response_format: { type: 'json_object' } });
-    raw = typeof r?.response === 'string' ? r.response : JSON.stringify(r?.response ?? '');
-  } else {
-    throw Object.assign(new Error('no_ai'), { code: 'no_ai' });
+    try {
+      const r = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', headers: { authorization: `Bearer ${env.GROQ_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: env.GROQ_MODEL || GROQ_MODEL, temperature: json ? 0 : 0.3, max_tokens: maxTokens, messages,
+          ...(json ? { response_format: { type: 'json_object' } } : {}) }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!r.ok) throw Object.assign(new Error(`groq_${r.status}`), { code: r.status === 429 ? 'ai_busy' : 'ai_failed' });
+      return (await r.json())?.choices?.[0]?.message?.content ?? '';
+    } catch (e) {
+      groqError = e.code ? e : Object.assign(e, { code: 'ai_failed' });
+      if (!env.AI?.run) throw groqError;
+    }
   }
+  if (env.AI?.run) {
+    try {
+      const r = await env.AI.run(CF_MODEL, { messages, temperature: json ? 0 : 0.3, max_tokens: maxTokens, ...(json ? { response_format: { type: 'json_object' } } : {}) });
+      return typeof r?.response === 'string' ? r.response : JSON.stringify(r?.response ?? '');
+    } catch (e) {
+      throw groqError ?? Object.assign(new Error(e?.message || 'ai_failed'), { code: 'ai_failed' });
+    }
+  }
+  throw Object.assign(new Error('no_ai'), { code: 'no_ai' });
+}
+
+/** Appel au modèle de langue avec réponse JSON. Groq d'abord (si la clé existe), sinon (ou en cas de panne) Workers AI. */
+export async function llmJson(env, system, user, { fetchImpl = fetch } = {}) {
+  const raw = await llmCall(env, [{ role: 'system', content: system }, { role: 'user', content: user }], { json: true, fetchImpl });
   return parseJsonLoose(raw);
 }
 

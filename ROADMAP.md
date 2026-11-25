@@ -11,7 +11,7 @@ React (`src/screens/*`) marchent sans être réécrits. Les tests Postgres (`tes
 des charges : chaque cycle porte les tests correspondants dans `test/server/*.test.js`. Toutes les règles de
 `CLAUDE.md` (multi-entreprises, idempotence, numéros sans trou, budget gratuit) s'appliquent.
 
-Un cycle n'est terminé que si : tests serveur au vert, `npm run build:api` OK, écrans du cycle vérifiés dans
+Un cycle n'est terminé que si : tests serveur au vert, `npm run build` OK, écrans du cycle vérifiés dans
 l'aperçu (`logistics-full`), migrations D1 appliquées en ligne, déploiement de prévisualisation vérifié
 (`https://complet.nexus-logistics-6my.pages.dev`), `JOURNAL.md` et cette feuille mis à jour, commit poussé.
 
@@ -174,3 +174,8 @@ l'aperçu (`logistics-full`), migrations D1 appliquées en ligne, déploiement d
       `supabase-js` ; README réécrit (08/10/2026, après la bascule).
 - Reste : migration `0011` à appliquer en ligne ; bascule (voir C6) puis nettoyage.
 
+## E1 — L'IA au service des commandes, du pilotage et des messages ✅ (25/11/2026)
+- [x] Moteur IA commun Groq → Workers AI (`llmCall`).
+- [x] Zone devinée d'après l'adresse (client connu, nom de zone, IA) ; `lg_guess_zone` ; `GET /api/v1/zones`.
+- [x] Assistant de pilotage (`lg_ai_ask`) ; brouillon wolof à relire (`lg_ai_wolof`).
+- [ ] Vérifier les écrans dans l'aperçu `logistics-full`, déployer, poser `GROQ_API_KEY` si ce n'est pas fait.

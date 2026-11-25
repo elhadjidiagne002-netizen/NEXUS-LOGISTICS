@@ -37,6 +37,8 @@ function Templates() {
 function Editor({ t, onSaved }) {
   const [body, setBody] = useState(t.body_fr);
   const [wo, setWo] = useState(t.body_wo ?? '');
+  // brouillon wolof proposé par l'IA (cycle E1) : enregistrable seulement une fois relu par un locuteur
+  const [aiDraft, setAiDraft] = useState(false); const [reviewed, setReviewed] = useState(false);
   const [active, setActive] = useState(t.active);
   const [preview, setPreview] = useState('');
   const [run, busy] = useAction();
@@ -55,13 +57,20 @@ function Editor({ t, onSaved }) {
     <div className="small muted" style={{ marginBottom: 6 }}>Aperçu (dernier envoi réel)</div>
     <WhatsAppBubble text={preview} />
     <details style={{ marginTop: 14 }}><summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Version wolof</summary>
-      <p className="small muted">À faire rédiger et relire par un locuteur — jamais traduit automatiquement (chapitre 06).</p>
-      <textarea className="input" rows={3} value={wo} onChange={(e) => setWo(e.target.value)} placeholder="(vide : le message part en français)" /></details>
+      <p className="small muted">À faire rédiger ou relire par un locuteur — jamais envoyé sans relecture (chapitre 06). L'IA peut proposer un brouillon à corriger.</p>
+      <textarea className="input" rows={3} value={wo} onChange={(e) => { setWo(e.target.value); }} placeholder="(vide : le message part en français)" />
+      <div className="row" style={{ marginTop: 8 }}>
+        <Btn size="sm" kind="ghost" disabled={busy || body.trim().length < 10} onClick={() => run(async () => {
+          if (wo.trim() && !confirm('Remplacer la version wolof actuelle par un brouillon de l’IA ?')) return null;
+          const r = await rpc('lg_ai_wolof', { p_event: t.event_key, p_body_fr: body }); setWo(r.draft); setAiDraft(true); setReviewed(false); return r;
+        }, { ok: 'Brouillon proposé : faites-le relire' })}>🤖 Proposer un brouillon</Btn>
+        {aiDraft && <label className="check small" style={{ minHeight: 0 }}><input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />Relu et corrigé par un locuteur wolof</label>}</div></details>
     <div className="row" style={{ marginTop: 14 }}>
-      <Btn kind="primary" disabled={!dirty || busy} onClick={() => run(async () => {
-        const r = await rpc('lg_template_save', { p_event: t.event_key, p_body_fr: body, p_active: active, p_body_wo: wo || null }); onSaved(); return r;
+      <Btn kind="primary" disabled={!dirty || busy || (aiDraft && !reviewed && wo.trim() !== '')} onClick={() => run(async () => {
+        const r = await rpc('lg_template_save', { p_event: t.event_key, p_body_fr: body, p_active: active, p_body_wo: wo || null }); setAiDraft(false); onSaved(); return r;
       }, { ok: 'Modèle enregistré' })}><Icon name="check" size={18} />Enregistrer</Btn>
-      {dirty && <Btn kind="ghost" onClick={() => { setBody(t.body_fr); setActive(t.active); setWo(t.body_wo ?? ''); }}>Annuler</Btn>}
+      {dirty && <Btn kind="ghost" onClick={() => { setBody(t.body_fr); setActive(t.active); setWo(t.body_wo ?? ''); setAiDraft(false); }}>Annuler</Btn>}
+      {aiDraft && !reviewed && wo.trim() !== '' && <span className="small" style={{ color: 'var(--bad)' }}>Cochez « relu » avant d’enregistrer.</span>}
       <span className="small muted" style={{ marginLeft: 'auto' }}>{body.length} caractères</span>
     </div>
   </Card>;

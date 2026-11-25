@@ -13,6 +13,7 @@ import { releaseStatements } from './preparation.js';
 import { checkQuota } from './offre.js';
 import { webhookStatement } from './webhooks.js';
 import { notifyOrder, notifyPerson, sendLater, hhmm } from './messages.js';
+import { fillZones } from '../zone-ai.js';
 
 export const IMPORT_MAX = 50;          // commandes par appel (import CSV, API) : budget de requêtes D1
 const MAX_ITEMS = 50;                  // lignes par commande
@@ -243,6 +244,9 @@ export async function createOrders(ctx, inputs, source) {
   if (!Array.isArray(inputs) || !inputs.length) fail('no_orders');
   if (inputs.length > IMPORT_MAX) fail('too_many_orders');
   const [pricing, look] = await Promise.all([loadPricing(ctx.db, ctx.company.id), lookups(ctx.db, ctx.company.id, inputs)]);
+  // zone absente : devinée d'après le client connu, l'adresse, puis l'IA (cycle E1) ; la source est rendue
+  inputs = [...inputs];
+  const zoneSources = await fillZones(ctx, pricing.zones, inputs);
   const results = []; const built = []; const stmts = []; const seen = new Set();
   inputs.forEach((input, i) => {
     const line = i + 1;
@@ -269,7 +273,7 @@ export async function createOrders(ctx, inputs, source) {
       const o = b.o;
       results[results.indexOf(null)] = {
         line: b.line, ok: true, id: o.id, number: res[b.at].results[0]?.number ?? null, short: orderShort(o.id), external_ref: o.ref,
-        zone: o.zone, delivery_fee_fcfa: o.fee, insurance_fee_fcfa: o.insurance, total_fcfa: o.total,
+        zone: o.zone, zone_source: zoneSources.get(b.line - 1) ?? null, delivery_fee_fcfa: o.fee, insurance_fee_fcfa: o.insurance, total_fcfa: o.total,
         amount_due_fcfa: amountDue({ payment_method: o.stored, payment_status: o.method === 'prepaid' ? 'paid' : 'pending', total_fcfa: o.total }),
         payment_method: o.method, payment_terms_days: o.terms,
         promised_at: o.promised, tracking_token: o.token, tracking_url: trackingUrl(ctx, o.token),
@@ -385,6 +389,21 @@ export default {
         if (!r.duplicate) await audit(ctx, 'order_create', 'order', r.id, { number: r.number, total: r.total_fcfa });
         return r;
       });
+    },
+  },
+
+  // Zone proposée pendant la saisie d'une commande (client connu, nom de zone dans l'adresse, puis IA). Lecture seule.
+  lg_guess_zone: {
+    roles: 'member',
+    async handler(ctx, a) {
+      if (!isOps(ctx) && !vendorOnly(ctx)) fail('forbidden', 403);
+      const customer = { phone: text(a.p_phone, 30), address: text(a.p_address, 300), landmark: text(a.p_landmark, 200) };
+      if (!customer.address && !customer.landmark) fail('missing_address');
+      const pricing = await loadPricing(ctx.db, ctx.company.id);
+      const inputs = [{ customer }];
+      const src = (await fillZones(ctx, pricing.zones, inputs)).get(0) ?? null;
+      const zone = src ? pricing.zones.find((z) => z.name === inputs[0].zone) : null;
+      return { ok: true, zone: zone?.name ?? null, source: src };
     },
   },
 

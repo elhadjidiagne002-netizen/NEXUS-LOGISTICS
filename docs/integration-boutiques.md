@@ -18,7 +18,12 @@ Content-Type: application/json
 ```
 - Prix unitaire en FCFA entiers (`unit_price_fcfa` ; `price_fcfa` est aussi accepté). `zone` = nom d'une zone créée
   dans Administration → Tarifs et zones (sans tenir compte des accents ni des majuscules), ou bien `customer.lat` /
-  `customer.lng` : sans zone reconnue, la commande est refusée (`unknown_zone`).
+  `customer.lng`. **Sans zone ni position** (depuis E1), la zone est devinée d'après `customer.address` /
+  `customer.landmark` : zone habituelle du client (même téléphone), nom d'une zone écrit dans l'adresse, puis IA
+  (réponse limitée aux zones de l'entreprise). La réponse indique `zone` et `zone_source` (`client`, `adresse`,
+  `ia`, ou `null` si la zone a été envoyée). Sans réponse sûre, la commande est refusée (`unknown_zone`).
+- `GET /api/v1/zones` (même clé) : `{ zones: [{ name, city, price_fcfa }] }`, zones desservies et prix d'une course
+  standard de 1 kg, pour proposer le bon quartier au moment de l'envoi.
 - À terme (`"account"`) : délai en jours dans `payment_terms_days` (sinon celui du client, sinon 30) ; rien n'est
   encaissé à la livraison, la facture porte l'échéance. `promised_at` (AAAA-MM-JJ) impose une date de livraison.
 - Enseigne : `account_id` (facultatif ; sinon celle du magasin d'après son téléphone) applique ses prix convenus et

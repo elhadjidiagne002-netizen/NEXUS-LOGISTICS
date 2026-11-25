@@ -9,6 +9,7 @@ import { useRpc, useAction, Btn, Card, Badge, Empty, Loading, ErrorBox, Modal, F
 
 const ST = { pending: ['À traiter', 'todo'], processing: ['En préparation', 'info'], in_transit: ['En route', 'info'], delivered: ['Livrée', 'ok'], cancelled: ['Annulée', ''] };
 const SRC = { manual: 'saisie', csv: 'fichier', api: 'boutique en ligne' };
+const GUESS_SRC = { client: 'zone habituelle du client', adresse: 'nommée dans l\'adresse', ia: 'proposée par l\'IA' };
 const OrderStatus = ({ s }) => <Badge kind={ST[s]?.[1] ?? ''}>{ST[s]?.[0] ?? s}</Badge>;
 const IMPORT_MAX = 50;
 const newEvent = () => crypto.randomUUID();
@@ -91,6 +92,14 @@ function NewOrder({ onClose, onDone }) {
       weight_kg: p?.weight_g ? String(p.weight_g / 1000) : l.weight_kg } : l)));
   };
   const zones = pricing.data?.zones?.filter((z) => z.served) ?? [];
+  // zone devinée (E1) : client connu, nom de quartier dans l'adresse, puis IA — une proposition, choisie dans la liste
+  const [guess, setGuess] = useState(null); const [guessing, setGuessing] = useState(false);
+  const guessZone = async () => {
+    setGuessing(true);
+    const r = await rpc('lg_guess_zone', { p_phone: c.phone, p_address: c.address, p_landmark: c.landmark }).catch((e) => ({ ok: false, error: e.code }));
+    setGuessing(false); setGuess(r);
+    if (r.ok) { setF((x) => ({ ...x, zone: r.zone })); setQuote(null); }
+  };
   const doQuote = async () => setQuote(await rpc('lg_quote', { p_zone: f.zone, p_weight_g: weight, p_subtotal_fcfa: subtotal, p_service: f.service,
     p_declared_value_fcfa: f.declared ? Number(f.declared) : null }).catch((e) => ({ ok: false, error: e.code })));
   return <Modal title="Nouvelle commande" onClose={onClose}><div className="stack">
@@ -101,6 +110,8 @@ function NewOrder({ onClose, onDone }) {
       <Field label="Repère (« en face de la pharmacie »)"><input className="input" value={c.landmark} onChange={(e) => setC({ ...c, landmark: e.target.value })} /></Field></div>
     <Field label="Zone de livraison">{pricing.error ? <ErrorBox error={pricing.error} /> : <select className="input" value={f.zone} onChange={(e) => { setF({ ...f, zone: e.target.value }); setQuote(null); }}>
       <option value="">— choisir —</option>{zones.map((z) => <option key={z.name}>{z.name}</option>)}</select>}</Field>
+    {zones.length > 0 && <div className="row"><Btn size="sm" disabled={guessing || !(c.address.trim() || c.landmark.trim())} onClick={guessZone}>{guessing ? 'Recherche…' : '🤖 Deviner la zone'}</Btn>
+      {guess && <span className="small" style={guess.ok ? {} : { color: 'var(--bad)' }}>{guess.ok ? `${guess.zone} · ${GUESS_SRC[guess.source] ?? guess.source} — vérifiez avant d'enregistrer` : errText(guess.error)}</span>}</div>}
     {pricing.data && !zones.length && <p className="small muted">Aucune zone : ajoutez-les dans Administration → Tarifs et zones.</p>}
     <h3 style={{ margin: 0 }}>Articles</h3>
     {lines.map((l, i) => <div key={i} className="grid cols-3">

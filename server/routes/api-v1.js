@@ -7,6 +7,7 @@ import { sha256Hex } from '../crypto.js';
 import { now, rateLimit } from '../auth.js';
 import { companyConfig } from '../config.js';
 import { createOrders, amountDue, trackingUrl, payMode } from '../rpc/commandes.js';
+import { loadPricing, computeQuote } from '../rpc/tarifs.js';
 import { audit } from '../rpc/core.js';
 
 async function companyForKey(request, env) {
@@ -45,6 +46,22 @@ export async function getOrder(request, env, { ref }) {
     delivery: stop ? { status: stop.status, eta: stop.eta, courier: stop.courier ? String(stop.courier).split(' ')[0] : null, failure_reason: stop.failure_reason } : null,
     invoice: o.invoice, cancel_reason: o.cancel_reason, tracking_url: trackingUrl({ request, company: k.company }, o.tracking_token),
   });
+}
+
+/**
+ * GET /api/v1/zones — zones desservies et prix d'une course standard (colis de 1 kg), pour qu'une boutique (My shop)
+ * propose le bon quartier à l'envoi. Lecture seule, même clé que l'envoi.
+ */
+export async function getZones(request, env) {
+  const k = await companyForKey(request, env);
+  await rateLimit(env, `api:${k.keyId}`, 300, 3600);
+  const pricing = await loadPricing(env.DB, k.company.id);
+  const at = now();
+  const zones = pricing.zones.filter((z) => z.served).map((z) => {
+    const q = computeQuote(pricing, k.company.config, { zone: z.name, weight_g: 1000, subtotal_fcfa: 0, service: 'standard' }, at);
+    return { name: z.name, city: z.city ?? null, price_fcfa: q.ok ? q.price_fcfa : null };
+  });
+  return json({ zones });
 }
 
 /** POST /api/v1/orders */

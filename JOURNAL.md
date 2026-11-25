@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 25/11/2026 — E1 : l'IA au service des commandes, du pilotage et des messages
+- **Demande** : nouvelles fonctions, avec l'IA déjà utilisée dans les projets NEXUS (Groq, repli Workers AI).
+- **Fait** :
+  - **Moteur commun** `llmCall` / `llmJson` / `hasAi` (`server/extract.js`) : Groq d'abord, Workers AI si Groq est
+    saturé ou en panne (avant : JSON seulement).
+  - **Zone devinée d'après l'adresse** (`server/zone-ai.js`) : commande sans zone ni position → zone habituelle du
+    client, nom de zone écrit dans l'adresse ou le repère, puis IA (un appel par lot, réponse limitée aux zones de
+    l'entreprise, confiance ≥ 0,6). Saisie, import et API ; `zone_source` rendu. Bouton « Deviner la zone » dans la
+    nouvelle commande (`lg_guess_zone`). Sans réponse sûre : `unknown_zone` comme avant.
+  - **`GET /api/v1/zones`** : zones desservies et prix d'une course, pour les boutiques (My shop s'en sert).
+  - **Assistant de pilotage** (Pilotage → Assistant IA, `lg_ai_ask`) : le serveur rassemble indicateurs 7 jours,
+    tour de contrôle du jour et anomalies du mois ; l'IA répond en français avec chiffres et actions. 40 questions
+    par entreprise et par jour.
+  - **Brouillon wolof** d'un modèle de message (`lg_ai_wolof`) : variables `{…}` vérifiées, enregistrement
+    impossible tant que « relu par un locuteur » n'est pas coché (règle du chapitre 06 gardée).
+- **Tests** : `zones-ia.test.js` (3), `assistant-ia.test.js` (3).
+- **Non vérifié** : réponses réelles de Groq / Workers AI (aucune clé en local) ; écrans dans l'aperçu.
+
 ## 09/10/2026 — Réception des bons par e-mail : Worker et adresse, routage en attente du jeton
 - **Décision utilisateur** : garder `commandes.nexusmarket.sn`.
 - **Contraintes relevées** : la messagerie de `nexusmarket.sn` est chez OVH (Zimbra, MX `mx1/2/3.mail.ovh.net`) :

@@ -80,6 +80,9 @@ Plan et état : **`ROADMAP.md`**. Historique : `JOURNAL.md`.
    (`json_group_array`, `batch`) plutôt qu'en boucle. D1 limite à 100 paramètres liés par requête.
 9. **Jamais `502`** comme code d'erreur (Cloudflare remplace le corps) : `500`.
 10. Dates en texte ISO UTC (`ctx.now`) ; affichage à l'heure de Dakar côté interface.
+13. **IA** : toujours par `llmCall` / `llmJson` (`server/extract.js`) — Groq (`GROQ_API_KEY`) puis Workers AI (`env.AI`).
+    L'IA propose, la personne décide : réponse limitée à une liste connue (zones), source rendue (`zone_source`),
+    jamais de wolof enregistré sans relecture humaine. Quota par entreprise (`rateLimit`). Tests : `env.AI` imité.
 12. **Routage e-mail Cloudflare : sous-domaine `commandes.nexusmarket.sn` SEULEMENT.** La messagerie de
     `nexusmarket.sn` est chez OVH (Zimbra, MX mx1/2/3.mail.ovh.net) : ne jamais « réparer » le statut
     « misconfigured » du domaine principal ni appeler `/email/routing/enable` (cela remplacerait ses MX). Une seule
