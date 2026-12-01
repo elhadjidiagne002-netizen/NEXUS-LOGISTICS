@@ -9,10 +9,13 @@ import * as whatsapp from './routes/whatsapp.js';
 import * as site from './routes/public.js';
 import * as admin from './routes/admin.js';
 import * as inbound from './routes/inbound.js';
+import * as stats from './routes/stats.js';
 
 const ROUTES = [
   ['GET', /^\/api\/health$/, () => json({ ok: true, service: 'nexus-logistics' })],
   ['GET', /^\/api\/plans$/, site.plans],
+  // résumé quotidien du groupe NEXUS (nexus-market, GROUPE_SOURCES) : comptes seulement, jeton GROUPE_TOKEN
+  ['GET', /^\/api\/stats-groupe$/, stats.get],
   ['POST', /^\/api\/errors$/, site.report],
   ['POST', /^\/api\/auth\/register$/, account.register],
   ['POST', /^\/api\/auth\/login$/, account.login],
